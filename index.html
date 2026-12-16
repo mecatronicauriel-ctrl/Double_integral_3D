@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prismas bajo una superficie</title>
+<meta name="claude:search" content="Herramienta educativa interactiva de cálculo multivariable: se escribe una función z = f(x, y), se elige el dominio y el número de prismas rectangulares, y se ve en 3D cómo la suma de Riemann doble aproxima el volumen bajo la superficie, comparada con el valor exacto o de referencia. Incluye una gráfica de convergencia y exporta un paquete .zip con archivos STL del sólido bajo la superficie y de los prismas para imprimirlos en 3D. Diseño limpio en blanco, negro y rojo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise, calm lab instrument for a calculus class
+   IDEA: a Swiss engineering lab sheet: hard rules, big hanging numbers, one signal colour
+   PICTURE: the live 3D model of the surface and its prisms, large, with the sum right under it
+   COLOUR and TYPE: white / black, signal red for the prisms, one grey; Archivo wide for figures
+   LAYOUT: controls column left, model + results right; convergence band, then print band */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5b5b5b,#a6a6a6);--line:light-dark(#dcdcdc,#2e2e2e);--panel:light-dark(#f3f3f3,#181818);--red:light-dark(#e4002b,#ff3b55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+button,input,select{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.help{color:var(--mute);font-size:13px;margin-top:4px}.err{color:var(--red);font-size:14px;min-height:1.2em;margin-top:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>.top{border-top:10px solid var(--ink);padding-bottom:8px}.top h1{font-size:clamp(32px,5vw,52px)}.top p{max-width:70ch;color:var(--mute);margin:12px 0 0;font-size:17px}.top .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--ink);color:var(--ink);font-weight:800;text-decoration:none;white-space:nowrap}.hbtn:hover{background:var(--ink);color:var(--bg)}</style>
+<header class="band top"><div class="wrap"><div><h1>Prismas bajo una superficie</h1><p>Escribe z = f(x, y), divide el dominio en prismas rectangulares y compara su suma con el volumen bajo la superficie. Luego descarga los STL e imprime ambos sólidos para comprobarlo con las manos.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="hbtn" href="practica.html" style="background:var(--red);border-color:var(--red);color:#fff">Práctica</a><a class="hbtn" href="teoria.html">Teoría</a><a class="hbtn" href="ayuda.html">Ayuda</a></div></div></header>
+
+<style>
+.lab{padding-top:20px}.lab .wrap{display:grid;grid-template-columns:340px minmax(0,1fr);gap:32px;align-items:start}
+.ctl{display:grid;gap:16px}.lbl,.ctl .fld>label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.ctl input[type=text],.ctl select,.pp input{width:100%;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.fx{font-family:ui-monospace,Menlo,Consolas,monospace}
+.dom{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dom label{display:block;font-size:13px;color:var(--mute)}
+.rng{display:flex;align-items:center;gap:12px}.rng input{flex:1;height:44px;accent-color:var(--red)}.rng output{font-stretch:112%;font-weight:800;font-size:22px;width:2.4ch;text-align:right}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg label{position:relative;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.seg input{position:absolute;opacity:0;pointer-events:none}.seg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg label:has(input:focus-visible){outline:3px solid var(--red)}
+.view .fig{height:clamp(360px,50vw,560px);background:var(--panel);border-radius:8px;overflow:hidden;touch-action:none}
+.fig .msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute)}
+.pick{position:absolute;left:10px;right:10px;bottom:10px;font-size:13px;pointer-events:none;color:var(--mute)}
+.pick.on{color:var(--ink);background:var(--bg);padding:8px 10px;border-radius:6px;border:1px solid var(--line)}
+.tools{position:absolute;top:10px;right:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tools button,.btn{min-height:40px;padding:0 12px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px}
+.tools button[aria-pressed=false]{color:var(--mute);text-decoration:line-through}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--ink);margin-top:18px}
+.res>div{padding:12px 16px 0 0}.res .k{font-size:14px;color:var(--mute)}.res .s{font-size:14px;color:var(--mute)}
+.res .v{font-stretch:112%;font-weight:800;font-size:clamp(28px,3.4vw,44px);line-height:1.15;white-space:nowrap}.res .S .v{color:var(--red)}
+@media(max-width:900px){.lab .wrap{grid-template-columns:minmax(0,1fr)}.view{order:-1}}
+@media(max-width:600px){.res{grid-template-columns:minmax(0,1fr)}.res>div{border-bottom:1px solid var(--line);padding-bottom:10px}}
+</style>
+<main class="band lab"><div class="wrap">
+<section class="ctl" aria-label="Datos de la función">
+ <div class="fld"><label for="pre">Ejemplo</label><select id="pre"></select></div>
+ <div class="fld"><label for="fx">z = f(x, y)</label><input id="fx" class="fx" type="text" spellcheck="false" autocomplete="off" autocapitalize="off">
+  <div class="err" id="fxerr" role="status"></div><div class="help">Usa x, y, + − * / ^, paréntesis, pi, e y funciones como sin, cos, tan, exp, ln, sqrt, abs. Ejemplo: 3 - 0.5x^2 + sin(y)</div></div>
+ <div class="fld"><span class="lbl">Dominio R = [a, b] × [c, d]</span><div class="dom">
+  <label>x desde (a)<input id="da" type="text" inputmode="decimal"></label><label>x hasta (b)<input id="db" type="text" inputmode="decimal"></label>
+  <label>y desde (c)<input id="dc" type="text" inputmode="decimal"></label><label>y hasta (d)<input id="dd" type="text" inputmode="decimal"></label></div>
+  <div class="err" id="domerr"></div></div>
+ <div class="fld"><label for="nx">Prismas a lo largo de x</label><div class="rng"><input id="nx" type="range" min="1" max="40"><output id="nxo" for="nx"></output></div>
+  <label for="ny" class="lbl" style="margin-top:6px">Prismas a lo largo de y</label><div class="rng"><input id="ny" type="range" min="1" max="40"><output id="nyo" for="ny"></output></div>
+  <label class="chk"><input type="checkbox" id="lk"> Mismo número en x y en y</label></div>
+ <div class="fld"><span class="lbl" id="rl">Altura de cada prisma</span><div class="seg" role="radiogroup" aria-labelledby="rl" id="rule"></div><div class="help" id="rulehelp"></div></div>
+</section>
+<section class="view" aria-label="Modelo 3D">
+ <div class="fig" id="fig"><canvas id="cv"></canvas>
+  <div class="tools"><button id="tS" aria-pressed="true">Superficie</button><button id="tP" aria-pressed="true">Prismas</button><button id="tG" aria-pressed="false">Separar</button><button id="tN" aria-pressed="true">Números</button><button id="tR">Vista inicial</button></div>
+  <div class="pick" id="pick"></div></div>
+ <div class="res">
+  <div class="S"><div class="k">Suma de los prismas, Σ f(x*, y*) ΔA</div><div class="v" id="rS">—</div><div class="s" id="rS2"></div></div>
+  <div><div class="k">Volumen bajo la superficie</div><div class="v" id="rV">—</div><div class="s" id="rV2"></div></div>
+  <div><div class="k">Error de la aproximación</div><div class="v" id="rE">—</div><div class="s" id="rE2"></div></div>
+ </div>
+</section></div></main>
+
+<style>.conv{border-top:1px solid var(--line)}.conv .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start}
+.conv h2,.print h2{font-size:clamp(26px,3vw,36px);margin-bottom:14px}.conv .fig{height:340px}.conv p{margin:0 0 12px;max-width:62ch}.conv .note{color:var(--mute)}
+.lg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:8px}.lg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:var(--red)}.lg i.d{background:none;border-top:2px dashed var(--ink);height:0}
+@media(max-width:900px){.conv .wrap{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band conv"><div class="wrap">
+ <div><h2>Más prismas, menos error</h2><div class="fig"><svg id="chart" role="img" aria-label="Suma de los prismas según el número de divisiones por lado"></svg></div>
+  <div class="lg"><span><i></i>Suma con n × n prismas</span><span><i class="d"></i>Volumen V</span></div></div>
+ <div style="padding-top:56px"><p id="convtxt"></p>
+  <p class="note"><a href="teoria.html#s5" style="color:var(--red);font-weight:700">Por qué el punto medio converge más rápido →</a></p>
+  <p class="note">Cada punto es la suma de Riemann con n × n prismas y la regla de altura elegida. Con las esquinas el error baja más o menos como 1/n; con el punto medio, como 1/n², así que converge mucho más rápido. La suma inferior y la superior encierran al volumen: una queda siempre por debajo y la otra por encima, y las dos se juntan cuando n crece.</p></div>
+</div></section>
+
+<style>.print{background:var(--panel)}.print .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px}
+.print p{margin:0 0 14px;max-width:62ch}.pp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}.pp label{font-size:14px;font-weight:700}.pp .help{font-weight:400}
+.sum{border-top:3px solid var(--ink)}.sum .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.sum .row b{font-stretch:112%;white-space:nowrap;text-align:right}
+.go{margin-top:18px;min-height:52px;padding:0 22px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:800;font-size:17px;cursor:pointer}.go:disabled{opacity:.45;cursor:not-allowed}
+.st{margin-top:10px;font-size:14px;min-height:1.4em}.print ul,.print ol{padding-left:1.2em;margin:8px 0 0}.print li{margin-bottom:8px}.print h3{font-size:17px;margin:22px 0 4px}
+@media(max-width:900px){.print .wrap{grid-template-columns:minmax(0,1fr)}}@media(max-width:420px){.pp{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band print"><div class="wrap">
+ <div><h2>Llévalo a la impresora 3D</h2>
+  <p>El paquete .zip trae, a la misma escala, el sólido que hay bajo la superficie y los prismas de la suma que tienes en pantalla. Si los imprimes con el mismo material, la diferencia de peso o de volumen entre las piezas es el error de la aproximación.</p>
+  <div class="pp">
+   <label>Lado mayor de la base (mm)<input id="pSize" type="number" min="20" max="250" step="5"></label>
+   <label>Altura máxima de la pieza (mm)<input id="pH" type="number" min="5" max="200" step="1"><span class="help">Fija la escala en z.</span></label>
+   <label>Espesor mínimo (mm)<input id="pTmin" type="number" min="0.2" max="5" step="0.1"><span class="help">Las alturas menores se engruesan a este valor.</span></label>
+   <label>Separación entre prismas sueltos (mm)<input id="pSep" type="number" min="0.5" max="20" step="0.5"></label>
+   <label>Resolución de la superficie<input id="pRes" type="number" min="30" max="220" step="10"><span class="help">Divisiones en el lado mayor.</span></label>
+   <label>Superficie para imprimir<select id="pSurf" style="width:100%;height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px"><option value="hueca">Hueca (tapa)</option><option value="solida">Sólida</option><option value="ambas">Ambas</option></select></label>
+   <label class="chk" style="font-weight:400"><input type="checkbox" id="pInd"> Un STL por prisma</label>
+   <label>Espesor de la tapa (mm)<input id="pWall" type="number" min="0.8" max="5" step="0.1"></label>
+   <label>Holgura tapa–prismas (mm)<input id="pClr" type="number" min="0" max="3" step="0.1"><span class="help">Espacio para que los prismas entren.</span></label>
+   <label class="chk" style="font-weight:400"><input type="checkbox" id="pSup"> Soporte desprendible dentro de la tapa</label>
+   <label>Separación del soporte (mm)<input id="pSg" type="number" min="0.1" max="1" step="0.05"><span class="help">Igual o mayor que tu altura de capa.</span></label>
+  </div>
+  <p><a href="ayuda.html#imprimir" style="color:var(--red);font-weight:700">Guía completa de impresión y problemas frecuentes →</a></p>
+  <h3>Qué contiene el .zip</h3>
+  <ul><li><b>superficie_hueca.stl</b>: la superficie como tapa con paredes, abierta por abajo, para colocarla encima de los prismas.</li><li><b>superficie_hueca_con_soporte.stl</b>: la misma tapa con un tapón de soporte dentro, separado unas décimas de milímetro; se imprime así y luego se saca.</li><li><b>superficie_solido.stl</b>: el sólido entre z = 0 y la superficie.</li><li><b>prismas_bloque.stl</b>: todos los prismas unidos en una pieza escalonada, con la misma base.</li><li><b>prismas_separados.stl</b>: los prismas como piezas sueltas para imprimirlos en una sola tanda.</li><li><b>prismas_individuales/</b>: un archivo por prisma, opcional, con su número: P07_x3_y2.stl es el prisma 7.</li><li><b>LEEME.txt</b>: escala, volúmenes, masas esperadas y la tabla de prismas.</li></ul>
+ </div>
+ <div><div class="sum" id="sum"></div>
+  <button class="go" id="go">Descargar paquete STL (.zip)</button><div class="st" id="st" role="status"></div>
+  <h3>Cómo comprobarlo en clase</h3>
+  <ol><li>Imprime la tapa con su soporte (superficie_hueca_con_soporte.stl) sin activar soportes en el slicer y con capas de 0.2 mm o menos que la separación; al terminar levanta la tapa y deja el tapón.</li><li>Con la tapa hueca (mejor en filamento translúcido), colócala sobre los prismas: con la suma inferior todos caben y se ven los huecos; con la suma superior la tapa no baja hasta la base.</li><li>Voltea la tapa, llénala de arroz o agua y vacíala sobre los prismas: el contenido es V.</li><li>Con el sólido: imprímelo junto con prismas_bloque.stl, con el mismo filamento y 100 % de relleno, y pésalos. La razón de masas debe acercarse a S / V.</li><li>Con los prismas sueltos, apílalos sobre el sólido o reacomódalos para ver qué parte sobra y qué parte falta.</li></ol>
+ </div>
+</div></section>
+<div class="band" style="padding-top:20px;padding-bottom:16px;color:var(--mute);font-size:13px"><div class="wrap"><a href="practica.html" style="color:inherit">Práctica</a> · <a href="teoria.html" style="color:inherit">Teoría</a> · <a href="ayuda.html" style="color:inherit">Ayuda</a> · Integral doble como suma de Riemann · el valor de referencia se calcula con cuadratura de Gauss‑Legendre cuando no hay un valor exacto a mano · densidad de PLA supuesta: 1.24 g/cm³.</div></div>
+<footer style="border-top:3px solid var(--ink);padding:18px max(5vw,16px) 28px;font-size:14px;color:var(--mute)"><div style="max-width:1240px;margin:0 auto;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>Elaborado por <b style="color:var(--ink);font-stretch:112%">URO</b> · <a href="mailto:mecatronicauriel@gmail.com" style="color:var(--red)">mecatronicauriel@gmail.com</a></span><span>Prismas bajo una superficie · material didáctico de cálculo integral</span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+//CORE-START
+const FN={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,exp:Math.exp,ln:Math.log,log:Math.log,log10:Math.log10,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,min:Math.min,max:Math.max,pow:Math.pow,atan2:Math.atan2,sign:Math.sign,sec:t=>1/Math.cos(t),csc:t=>1/Math.sin(t),cot:t=>1/Math.tan(t)};
+const CONST={pi:Math.PI,'π':Math.PI,e:Math.E};
+function compile(src){
+  const t=String(src).replace(/\*\*/g,'^').replace(/[·×]/g,'*').replace(/−/g,'-').trim();
+  const toks=[],re=/\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z_π][A-Za-z_0-9]*)|(\S))/y;
+  re.lastIndex=0;
+  while(re.lastIndex<t.length){const m=re.exec(t);if(!m)break;
+    if(m[1]!==undefined)toks.push({k:'n',v:parseFloat(m[1])});
+    else if(m[2]!==undefined){if(/^[xy]{2,}$/i.test(m[2]))for(const ch of m[2])toks.push({k:'i',v:ch});else toks.push({k:'i',v:m[2]})}
+    else if('+-*/^(),'.includes(m[3]))toks.push({k:m[3]});
+    else throw Error('Símbolo no reconocido: «'+m[3]+'»');}
+  if(!toks.length)throw Error('Escribe una función');
+  let p=0;const peek=()=>toks[p],eat=k=>{if(toks[p]&&toks[p].k===k){p++;return true}return false};
+  function expr(){let a=term();for(;;){if(eat('+')){const l=a,r=term();a=(x,y)=>l(x,y)+r(x,y)}else if(eat('-')){const l=a,r=term();a=(x,y)=>l(x,y)-r(x,y)}else return a}}
+  function term(){let a=unary();for(;;){const q=peek();
+    if(q&&q.k==='*'){p++;const l=a,r=unary();a=(x,y)=>l(x,y)*r(x,y)}
+    else if(q&&q.k==='/'){p++;const l=a,r=unary();a=(x,y)=>l(x,y)/r(x,y)}
+    else if(q&&(q.k==='n'||q.k==='i'||q.k==='(')){const l=a,r=power();a=(x,y)=>l(x,y)*r(x,y)}
+    else return a}}
+  function unary(){if(eat('-')){const a=unary();return(x,y)=>-a(x,y)}if(eat('+'))return unary();return power()}
+  function power(){const b=primary();if(eat('^')){const e=unary();return(x,y)=>Math.pow(b(x,y),e(x,y))}return b}
+  function primary(){const q=toks[p++];if(!q)throw Error('La expresión está incompleta');
+    if(q.k==='n'){const v=q.v;return()=>v}
+    if(q.k==='('){const a=expr();if(!eat(')'))throw Error('Falta cerrar un paréntesis');return a}
+    if(q.k==='i'){const n=q.v,nl=n.toLowerCase();
+      if(peek()&&peek().k==='('){p++;const f=FN[nl];if(!f)throw Error('Función desconocida: '+n);const args=[];
+        if(!eat(')')){do{args.push(expr())}while(eat(','));if(!eat(')'))throw Error('Falta cerrar el paréntesis de '+n)}
+        if(args.length===1){const a=args[0];return(x,y)=>f(a(x,y))}
+        if(args.length===2){const a=args[0],b=args[1];return(x,y)=>f(a(x,y),b(x,y))}
+        throw Error(n+' necesita uno o dos argumentos')}
+      if(nl==='x')return x=>x;if(nl==='y')return(x,y)=>y;
+      if(nl in CONST){const v=CONST[nl];return()=>v}
+      if(FN[nl])throw Error('Escribe '+n+'(…) con paréntesis');
+      throw Error('Variable desconocida: «'+n+'». Usa x y y');}
+    throw Error('Falta un número o una variable antes de «'+q.k+'»');}
+  const f=expr();if(p<toks.length)throw Error('Sobra «'+(toks[p].v??toks[p].k)+'»');return f}
+const GX=[-0.9602898564975363,-0.7966664774136267,-0.5255324099163290,-0.1834346424956498,0.1834346424956498,0.5255324099163290,0.7966664774136267,0.9602898564975363],
+      GW=[0.1012285362903763,0.2223810344533745,0.3137066458778873,0.3626837833783620,0.3626837833783620,0.3137066458778873,0.2223810344533745,0.1012285362903763];
+function refVolume(f,a,b,c,d){const P=24,hx=(b-a)/P,hy=(d-c)/P,xs=[],wx=[],ys=[],wy=[];
+  for(let i=0;i<P;i++)for(let k=0;k<8;k++){xs.push(a+hx*(i+.5+.5*GX[k]));wx.push(GW[k]*hx/2);ys.push(c+hy*(i+.5+.5*GX[k]));wy.push(GW[k]*hy/2)}
+  let S=0;for(let i=0;i<xs.length;i++){let r=0;for(let j=0;j<ys.length;j++)r+=wy[j]*f(xs[i],ys[j]);S+=wx[i]*r}return S}
+function riemann(f,D,nx,ny,rule){const dx=(D.b-D.a)/nx,dy=(D.d-D.c)/ny,n=nx*ny,H=new Float64Array(n),PX=new Float64Array(n),PY=new Float64Array(n);let S=0,ok=true;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x0=D.a+i*dx,y0=D.c+j*dy,k=j*nx+i;let px=x0,py=y0,h;
+    if(rule==='min'||rule==='max'){const K=6,lo=rule==='min';h=lo?Infinity:-Infinity;
+      for(let u=0;u<=K;u++)for(let w=0;w<=K;w++){const x=Math.min(x0+dx*u/K,D.b),y=Math.min(y0+dy*w/K,D.d),v=f(x,y);if(!isFinite(v))ok=false;else if(lo?v<h:v>h){h=v;px=x;py=y}}}
+    else{const u=rule==='ll'?0:rule==='mid'?.5:1;px=x0+u*dx;py=y0+u*dy;h=f(px,py)}
+    if(!isFinite(h))ok=false;H[k]=h;PX[k]=px;PY[k]=py;S+=h*dx*dy}
+  return{nx,ny,dx,dy,H,PX,PY,S,ok}}
+function Mesh(){const a=[];return{a,
+  tri(p,q,r,n){const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2],cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx;
+    if(Math.abs(cx)+Math.abs(cy)+Math.abs(cz)<1e-12)return;if(cx*n[0]+cy*n[1]+cz*n[2]<0){const t=q;q=r;r=t}a.push(p[0],p[1],p[2],q[0],q[1],q[2],r[0],r[1],r[2])},
+  quad(p,q,r,s,n){this.tri(p,q,r,n);this.tri(p,r,s,n)}}}
+const UP=[0,0,1],DN=[0,0,-1];
+function box(m,x0,y0,x1,y1,h){const P=(x,y,z)=>[x,y,z];
+  m.quad(P(x0,y0,0),P(x1,y0,0),P(x1,y1,0),P(x0,y1,0),DN);m.quad(P(x0,y0,h),P(x1,y0,h),P(x1,y1,h),P(x0,y1,h),UP);
+  m.quad(P(x0,y0,0),P(x0,y1,0),P(x0,y1,h),P(x0,y0,h),[-1,0,0]);m.quad(P(x1,y0,0),P(x1,y1,0),P(x1,y1,h),P(x1,y0,h),[1,0,0]);
+  m.quad(P(x0,y0,0),P(x1,y0,0),P(x1,y0,h),P(x0,y0,h),[0,-1,0]);m.quad(P(x0,y1,0),P(x1,y1,0),P(x1,y1,h),P(x0,y1,h),[0,1,0])}
+function fan(m,pts,cx,cy){const C=[cx,cy,0];for(let k=0;k<pts.length;k++)m.tri(C,pts[k],pts[(k+1)%pts.length],DN)}
+function surfSolid(hs,gx,gy,W,D){const m=Mesh(),Xs=i=>W*i/gx,Ys=j=>D*j/gy,Hn=[];
+  for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++)Hn.push(hs(i,j));const h=(i,j)=>Hn[j*(gx+1)+i],P=(i,j)=>[Xs(i),Ys(j),h(i,j)];
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){m.tri(P(i,j),P(i+1,j),P(i+1,j+1),UP);m.tri(P(i,j),P(i+1,j+1),P(i,j+1),UP)}
+  for(let i=0;i<gx;i++){m.quad([Xs(i),0,0],[Xs(i+1),0,0],[Xs(i+1),0,h(i+1,0)],[Xs(i),0,h(i,0)],[0,-1,0]);m.quad([Xs(i),D,0],[Xs(i+1),D,0],[Xs(i+1),D,h(i+1,gy)],[Xs(i),D,h(i,gy)],[0,1,0])}
+  for(let j=0;j<gy;j++){m.quad([0,Ys(j),0],[0,Ys(j+1),0],[0,Ys(j+1),h(0,j+1)],[0,Ys(j),h(0,j)],[-1,0,0]);m.quad([W,Ys(j),0],[W,Ys(j+1),0],[W,Ys(j+1),h(gx,j+1)],[W,Ys(j),h(gx,j)],[1,0,0])}
+  const b=[];for(let i=0;i<=gx;i++)b.push([Xs(i),0,0]);for(let j=1;j<=gy;j++)b.push([W,Ys(j),0]);for(let i=gx-1;i>=0;i--)b.push([Xs(i),D,0]);for(let j=gy-1;j>=1;j--)b.push([0,Ys(j),0]);
+  fan(m,b,W/2,D/2);return m}
+function hollowCap(hf,gx,gy,W,D,t,c){const m=Mesh(),cl=(v,a)=>Math.min(Math.max(v,0),a),O=[],I=[];
+  for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++){const xo=-c-t+(W+2*c+2*t)*i/gx,yo=-c-t+(D+2*c+2*t)*j/gy,xi=-c+(W+2*c)*i/gx,yi=-c+(D+2*c)*j/gy;
+    const zi=hf(cl(xi,W)/W,cl(yi,D)/D)+c;O.push([xo,yo,hf(cl(xo,W)/W,cl(yo,D)/D)+c+t]);I.push([xi,yi,zi<1e-4?0:zi])}
+  const o=(i,j)=>O[j*(gx+1)+i],n=(i,j)=>I[j*(gx+1)+i],z0=p=>[p[0],p[1],0];
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){m.tri(o(i,j),o(i+1,j),o(i+1,j+1),UP);m.tri(o(i,j),o(i+1,j+1),o(i,j+1),UP);m.tri(n(i,j),n(i+1,j),n(i+1,j+1),DN);m.tri(n(i,j),n(i+1,j+1),n(i,j+1),DN)}
+  const B=[];for(let i=0;i<=gx;i++)B.push([i,0]);for(let j=1;j<=gy;j++)B.push([gx,j]);for(let i=gx-1;i>=0;i--)B.push([i,gy]);for(let j=gy-1;j>=1;j--)B.push([0,j]);
+  for(let k=0;k<B.length;k++){const[i,j]=B[k],[i2,j2]=B[(k+1)%B.length],A=o(i,j),A2=o(i2,j2),P=n(i,j),P2=n(i2,j2),out=[(A[0]+A2[0])/2-W/2,(A[1]+A2[1])/2-D/2,0];
+    m.quad(z0(A),z0(A2),A2,A,out);m.quad(z0(P),z0(P2),P2,P,[-out[0],-out[1],0]);m.quad(z0(A),z0(A2),z0(P2),z0(P),DN)}
+  return m}
+function gridSolid(xs,ys,h){const m=Mesh(),gx=xs.length-1,gy=ys.length-1,X0=xs[0],Y0=ys[0],W=xs[gx],D=ys[gy],P=(i,j)=>[xs[i],ys[j],h(i,j)];
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){m.tri(P(i,j),P(i+1,j),P(i+1,j+1),UP);m.tri(P(i,j),P(i+1,j+1),P(i,j+1),UP)}
+  for(let i=0;i<gx;i++){m.quad([xs[i],Y0,0],[xs[i+1],Y0,0],P(i+1,0),P(i,0),[0,-1,0]);m.quad([xs[i],D,0],[xs[i+1],D,0],P(i+1,gy),P(i,gy),[0,1,0])}
+  for(let j=0;j<gy;j++){m.quad([X0,ys[j],0],[X0,ys[j+1],0],P(0,j+1),P(0,j),[-1,0,0]);m.quad([W,ys[j],0],[W,ys[j+1],0],P(gx,j+1),P(gx,j),[1,0,0])}
+  const b=[];for(let i=0;i<=gx;i++)b.push([xs[i],Y0,0]);for(let j=1;j<=gy;j++)b.push([W,ys[j],0]);for(let i=gx-1;i>=0;i--)b.push([xs[i],D,0]);for(let j=gy-1;j>=1;j--)b.push([X0,ys[j],0]);
+  fan(m,b,(X0+W)/2,(Y0+D)/2);return m}
+function capPlug(hf,gx,gy,W,D,c,g){const cl=(v,a)=>Math.min(Math.max(v,0),a),xs=[],ys=[];
+  for(let i=0;i<=gx;i++)xs.push(-c+g+(W+2*c-2*g)*i/gx);for(let j=0;j<=gy;j++)ys.push(-c+g+(D+2*c-2*g)*j/gy);
+  const H=[];for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++){let mn=Infinity;for(const dx of[-g,-g/2,0,g/2,g])for(const dy of[-g,-g/2,0,g/2,g])mn=Math.min(mn,hf(cl(xs[i]+dx,W)/W,cl(ys[j]+dy,D)/D));H.push(Math.max(mn+c-g,.05))}
+  return gridSolid(xs,ys,(i,j)=>H[j*(gx+1)+i])}
+function stepSolid(H,nx,ny,dxm,dym){const e=Math.min(.02,dxm/10,dym/10),ax=(n,d)=>{const c=[0],k=[0];for(let i=1;i<n;i++){c.push(i*d-e,i*d+e);k.push(i-1,i)}c.push(n*d);k.push(n-1);return[c,k]};
+  const[xs,kx]=ax(nx,dxm),[ys,ky]=ax(ny,dym);return gridSolid(xs,ys,(i,j)=>H[ky[j]*nx+kx[i]])}
+function meshVol(a){let V=0;for(let k=0;k<a.length;k+=9)V+=a[k]*(a[k+4]*a[k+8]-a[k+5]*a[k+7])-a[k+1]*(a[k+3]*a[k+8]-a[k+5]*a[k+6])+a[k+2]*(a[k+3]*a[k+7]-a[k+4]*a[k+6]);return V/6}
+function stl(a,title){const n=a.length/9,buf=new ArrayBuffer(84+50*n),dv=new DataView(buf),u=new Uint8Array(buf),hd=('STL binario - '+title).slice(0,79);
+  for(let i=0;i<hd.length;i++)u[i]=hd.charCodeAt(i)&127;dv.setUint32(80,n,true);let o=84;
+  for(let t=0;t<n;t++){const k=9*t,ux=a[k+3]-a[k],uy=a[k+4]-a[k+1],uz=a[k+5]-a[k+2],vx=a[k+6]-a[k],vy=a[k+7]-a[k+1],vz=a[k+8]-a[k+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,L=Math.hypot(nx,ny,nz)||1;
+    dv.setFloat32(o,nx/L,true);dv.setFloat32(o+4,ny/L,true);dv.setFloat32(o+8,nz/L,true);o+=12;for(let q=0;q<9;q++){dv.setFloat32(o,a[k+q],true);o+=4}dv.setUint16(o,0,true);o+=2}
+  return u}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipParts(files){const enc=new TextEncoder(),parts=[],cen=[],d=new Date();let off=0;
+  const tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length,h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+sz}
+  const cs=cen.reduce((s,u)=>s+u.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return[...parts,...cen,new Uint8Array(e.buffer)]}
+//CORE-END
+const PRESETS=[
+ {id:'par',name:'Paraboloide invertido',fx:'4 - x^2 - y^2',da:'-1',db:'1',dc:'-1',dd:'1',ex:'40/3',ev:40/3},
+ {id:'plano',name:'Plano inclinado',fx:'1 + x/2 + y/4',da:'0',db:'2',dc:'0',dd:'2',ex:'7',ev:7},
+ {id:'onda',name:'Onda suave',fx:'2 + sin(x)*cos(y)',da:'0',db:'pi',dc:'0',dd:'pi/2',ex:'π² + 2',ev:Math.PI**2+2},
+ {id:'gauss',name:'Campana de Gauss',fx:'0.3 + exp(-(x^2 + y^2))',da:'-2',db:'2',dc:'-2',dd:'2',ex:'4.8 + π·erf(2)²',ev:4.8+Math.PI*0.9953222650189527**2},
+ {id:'silla',name:'Silla de montar',fx:'2 + x^2 - y^2',da:'-1',db:'1',dc:'-1',dd:'1',ex:'8',ev:8}];
+const RULES=[['ll','Esquina inferior','La altura es f en la esquina (xᵢ, yⱼ) de cada rectángulo.'],['mid','Punto medio','La altura es f en el centro de cada rectángulo. Suele dar el menor error.'],['ur','Esquina superior','La altura es f en la esquina (xᵢ₊₁, yⱼ₊₁) de cada rectángulo.'],['min','Suma inferior','La altura es el valor más bajo de f en cada rectángulo (estimado con 7 × 7 puntos). La suma queda por debajo de V.'],['max','Suma superior','La altura es el valor más alto de f en cada rectángulo (estimado con 7 × 7 puntos). La suma queda por encima de V.']];
+const DEF={pre:'par',fx:'4 - x^2 - y^2',da:'-1',db:'1',dc:'-1',dd:'1',nx:4,ny:4,lk:true,rule:'min',showS:true,showP:true,gap:false,size:60,hmax:30,tmin:0.8,sep:3,res:120,ind:true,surf:'hueca',wall:1.6,clr:0.4,sup:true,sgap:0.3,nums:true};
+const KEY='riemann3d-v2';let st=Object.assign({},DEF);try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const fmt=(v,p=6)=>{if(!isFinite(v))return'—';const a=Math.abs(v);if(a!==0&&(a<1e-4||a>=1e8)){const[m,e]=v.toExponential(p>3?3:2).split('e');return m+' × 10^'+(+e)}return v.toLocaleString('es-MX',{maximumSignificantDigits:p})};
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+const PAL={light:{pos:'#e4002b',neg:'#1f5fd1',sel:'#151515',edge:'#5c0012',eo:.55,surf:'#5f6672',so:.32,ink:'#111111',io:.45,floor:'#b5b5b5'},dark:{pos:'#ff3b55',neg:'#6d98ff',sel:'#f2f2f2',edge:'#000000',eo:.6,surf:'#d6dae0',so:.26,ink:'#f2f2f2',io:.4,floor:'#444444'}};
+const HINT='Arrastra para girar · rueda o pellizco para acercar · toca un prisma para ver sus datos';
+
+// ---------- UI ----------
+$('pre').innerHTML=PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')+'<option value="custom">Personalizada</option>';
+$('rule').innerHTML=RULES.map(r=>`<label><input type="radio" name="rule" value="${r[0]}">${r[1]}</label>`).join('');
+function fillUI(){$('pre').value=st.pre;$('fx').value=st.fx;for(const k of['da','db','dc','dd'])$(k).value=st[k];
+  $('nx').value=st.nx;$('ny').value=st.ny;$('nxo').textContent=st.nx;$('nyo').textContent=st.ny;$('lk').checked=st.lk;
+  for(const r of document.querySelectorAll('[name=rule]'))r.checked=r.value===st.rule;$('rulehelp').textContent=RULES.find(r=>r[0]===st.rule)[2];
+  $('tS').setAttribute('aria-pressed',st.showS);$('tP').setAttribute('aria-pressed',st.showP);$('tG').setAttribute('aria-pressed',st.gap);$('tN').setAttribute('aria-pressed',st.nums);
+  $('pSize').value=st.size;$('pH').value=st.hmax;$('pTmin').value=st.tmin;$('pSep').value=st.sep;$('pRes').value=st.res;$('pInd').checked=st.ind;$('pSurf').value=st.surf;$('pWall').value=st.wall;$('pClr').value=st.clr;$('pSup').checked=st.sup;$('pSg').value=st.sgap}
+function presetMatch(){const p=PRESETS.find(p=>p.fx===st.fx&&p.da===st.da&&p.db===st.db&&p.dc===st.dc&&p.dd===st.dd);st.pre=p?p.id:'custom';$('pre').value=st.pre;return p}
+
+let M=null,conv=null;
+function readModel(){
+  let f;try{f=compile(st.fx);$('fxerr').textContent=''}catch(e){$('fxerr').textContent=e.message;return null}
+  let a,b,c,d;try{[a,b,c,d]=['da','db','dc','dd'].map(k=>{const v=compile(st[k])(0,0);if(!isFinite(v))throw Error('valor no válido');return v})}
+  catch(e){$('domerr').textContent='Los límites deben ser números (puedes usar pi): '+e.message;return null}
+  if(!(b>a&&d>c)){$('domerr').textContent='Se necesita a < b y c < d.';return null}$('domerr').textContent='';
+  for(let i=0;i<=24;i++)for(let j=0;j<=24;j++){const x=a+(b-a)*i/24,y=c+(d-c)*j/24;if(!isFinite(f(x,y))){$('fxerr').textContent=`f no está definida en todo el dominio (falla cerca de x = ${fmt(x,4)}, y = ${fmt(y,4)}).`;return null}}
+  let fmin=Infinity,fmax=-Infinity;for(let i=0;i<=60;i++)for(let j=0;j<=60;j++){const v=f(a+(b-a)*i/60,c+(d-c)*j/60);if(v<fmin)fmin=v;if(v>fmax)fmax=v}
+  const pr=presetMatch(),V=pr?pr.ev:refVolume(f,a,b,c,d);return{f,a,b,c,d,V,pr,fmin,fmax}}
+function update(full,resetCam){
+  if(full||!M){M=readModel();conv=null}
+  if(!M){for(const k of['rS','rV','rE'])$(k).textContent='—';for(const k of['rS2','rV2','rE2'])$(k).textContent='';$('go').disabled=true;return}
+  const R=riemann(M.f,M,st.nx,st.ny,st.rule);
+  if(!R.ok){$('fxerr').textContent='f no está definida en algunos puntos de muestra.';return}
+  M.R=R;showResults();draw3D(resetCam);drawChart();showPrint();save()}
+function showResults(){const{R,V,pr}=M,e=R.S-V;
+  $('rS').textContent=fmt(R.S);$('rS2').textContent=`${R.nx} × ${R.ny} = ${R.nx*R.ny} prismas · ΔA = ${fmt(R.dx,4)} × ${fmt(R.dy,4)} = ${fmt(R.dx*R.dy,4)}`;
+  $('rV').textContent=fmt(V);$('rV2').textContent=pr?`Exacto: ${pr.ex} ≈ ${fmt(V,9)}`:'Valor de referencia numérico (Gauss‑Legendre, 192 × 192 nodos)';
+  const tiny=Math.abs(e)<1e-10*Math.max(1,Math.abs(V));
+  $('rE').textContent=tiny?'≈ 0':(e>0?'+':'−')+fmt(Math.abs(e),4);
+  $('rE2').textContent=tiny?'La suma coincide con el volumen (salvo redondeo).':(Math.abs(V)>1e-12?fmt(Math.abs(e)/Math.abs(V)*100,3)+' % del volumen · ':'')+(e>0?'la suma queda por encima':'la suma queda por debajo')}
+
+// ---------- 3D ----------
+const T=window.THREE;let G=null;
+function figMsg(t){document.querySelector('.tools').hidden=true;$('pick').hidden=true;const d=document.createElement('div');d.className='msg';d.textContent=t;$('fig').appendChild(d)}
+function init3D(){if(!T){figMsg('No se pudo cargar el visor 3D. Recarga la página; los cálculos y la descarga de STL siguen funcionando.');return}
+  let renderer;try{renderer=new T.WebGLRenderer({canvas:$('cv'),antialias:true,alpha:true})}catch(e){figMsg('Este navegador no permite gráficos WebGL. Los cálculos y la descarga de STL siguen funcionando.');return}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.5,20000);camera.up.set(0,0,1);
+  scene.add(new T.AmbientLight(0xffffff,.62));const l1=new T.DirectionalLight(0xffffff,.62);l1.position.set(1,-2,3);scene.add(l1);const l2=new T.DirectionalLight(0xffffff,.25);l2.position.set(-2,1.5,1);scene.add(l2);
+  const controls=T.OrbitControls?new T.OrbitControls(camera,renderer.domElement):null;
+  G={renderer,scene,camera,controls,group:null,inst:null,sel:-1,camKey:''};if(controls)controls.addEventListener('change',render);
+  const fig=$('fig'),ro3=new ResizeObserver(()=>{const w=fig.clientWidth,h=fig.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();render()});ro3.observe(fig);
+  let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+  renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6)pick(e);down=null})}
+function render(){if(G)G.renderer.render(G.scene,G.camera)}
+function label(txt,col,h){const cv=document.createElement('canvas'),fs=64;let x=cv.getContext('2d');x.font=`700 ${fs}px Archivo, system-ui, sans-serif`;
+  const w=Math.ceil(x.measureText(txt).width)+20;cv.width=w;cv.height=fs+20;x=cv.getContext('2d');x.font=`700 ${fs}px Archivo, system-ui, sans-serif`;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,cv.height/2);
+  const tx=new T.CanvasTexture(cv);tx.minFilter=T.LinearFilter;const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true}));sp.scale.set(h*w/cv.height,h,1);sp.renderOrder=10;return sp}
+function lines(arr,col,op){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(arr,3));return new T.LineSegments(g,new T.LineBasicMaterial({color:col,transparent:op<1,opacity:op}))}
+function boxEdges(e,x0,y0,z0,x1,y1,z1){const P=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  for(const[p,q]of[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]])e.push(...P[p],...P[q])}
+function draw3D(resetCam){if(!G||!M||!M.R)return;const{a,b,c,d,f,R}=M,C=isDark()?PAL.dark:PAL.light;
+  if(G.group){G.scene.remove(G.group);G.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}})}
+  const g=new T.Group();G.group=g;G.scene.add(g);
+  const{s,zs,W,D}=geom(),X=x=>(x-a)*s-W/2,Y=y=>(y-c)*s-D/2,big=Math.max(W,D);
+  const N=56,pos=new Float32Array((N+1)*(N+1)*3);let zmin=0,zmax=0;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=a+(b-a)*i/N,y=c+(d-c)*j/N,z=f(x,y)*zs,k=3*(j*(N+1)+i);pos[k]=X(x);pos[k+1]=Y(y);pos[k+2]=z;if(z<zmin)zmin=z;if(z>zmax)zmax=z}
+  const idx=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){const p=j*(N+1)+i;idx.push(p,p+1,p+N+2,p,p+N+2,p+N+1)}
+  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(pos,3));sg.setIndex(idx);sg.computeVertexNormals();
+  const surf=new T.Mesh(sg,new T.MeshPhongMaterial({color:C.surf,transparent:true,opacity:C.so,side:T.DoubleSide,depthWrite:false,shininess:30}));surf.renderOrder=2;
+  const iso=[];for(let q=0;q<=12;q++){const r=Math.round(q*N/12);for(let t=0;t<N;t++){for(const[k1,k2]of[[r*(N+1)+t,r*(N+1)+t+1],[t*(N+1)+r,(t+1)*(N+1)+r]])iso.push(pos[3*k1],pos[3*k1+1],pos[3*k1+2],pos[3*k2],pos[3*k2+1],pos[3*k2+2])}}
+  const isoL=lines(iso,C.ink,C.io);isoL.renderOrder=3;const sG=new T.Group();sG.add(surf,isoL);sG.visible=st.showS;g.add(sG);
+  const n=R.nx*R.ny,inst=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial({color:0xffffff}),n),gf=st.gap?.8:1,m4=new T.Matrix4(),qt=new T.Quaternion(),v=new T.Vector3(),sc=new T.Vector3(),ed=[];
+  for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const k=j*R.nx+i,h=R.H[k]*zs,cx=X(a+(i+.5)*R.dx),cy=Y(c+(j+.5)*R.dy),wx=R.dx*s*gf,wy=R.dy*s*gf;
+    v.set(cx,cy,h/2);sc.set(wx,wy,Math.max(Math.abs(h),1e-3));m4.compose(v,qt,sc);inst.setMatrixAt(k,m4);boxEdges(ed,cx-wx/2,cy-wy/2,Math.min(0,h),cx+wx/2,cy+wy/2,Math.max(0,h));if(h<zmin)zmin=h;if(h>zmax)zmax=h}
+  G.inst=inst;if(G.sel>=n)G.sel=-1;paintSel();const pG=new T.Group();pG.add(inst,lines(ed,C.edge,C.eo));pG.visible=st.showP;g.add(pG);
+  if(st.nums&&n<=400){const lhP=Math.min(R.dx,R.dy)*s*.42;for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const k=j*R.nx+i,sp=label('P'+(k+1),C.ink,lhP);sp.position.set(X(a+(i+.5)*R.dx),Y(c+(j+.5)*R.dy),Math.max(R.H[k]*zs,0)+lhP*.75);pG.add(sp)}}
+  const fl=[-W/2,-D/2,0,W/2,-D/2,0,W/2,-D/2,0,W/2,D/2,0,W/2,D/2,0,-W/2,D/2,0,-W/2,D/2,0,-W/2,-D/2,0];
+  for(let i=1;i<R.nx;i++)fl.push(X(a+i*R.dx),-D/2,0,X(a+i*R.dx),D/2,0);for(let j=1;j<R.ny;j++)fl.push(-W/2,Y(c+j*R.dy),0,W/2,Y(c+j*R.dy),0);g.add(lines(fl,C.floor,1));
+  const off=.07*big,lh=.045*big,zt=Math.max(zmax,0)+.12*big;
+  g.add(lines([-W/2,-D/2,0,W/2+.14*big,-D/2,0,-W/2,-D/2,0,-W/2,D/2+.14*big,0,-W/2,-D/2,0,-W/2,-D/2,zt],C.ink,.8));
+  const put=(sp,x,y,z)=>{sp.position.set(x,y,z);g.add(sp)};
+  put(label('x',C.ink,lh*1.2),W/2+.19*big,-D/2,0);put(label('y',C.ink,lh*1.2),-W/2,D/2+.19*big,0);put(label('z',C.ink,lh*1.2),-W/2,-D/2,zt+off*.6);
+  put(label(fmt(a,4),C.ink,lh),X(a),-D/2-off,0);put(label(fmt(b,4),C.ink,lh),X(b),-D/2-off,0);put(label(fmt(c,4),C.ink,lh),-W/2-off,Y(c),0);put(label(fmt(d,4),C.ink,lh),-W/2-off,Y(d),0);
+  const key=[a,b,c,d,st.size,st.hmax,st.fx].join('|');
+  if(resetCam||key!==G.camKey){G.camKey=key;const lo=Math.min(zmin,0),hi=Math.max(zmax,0),r=.5*Math.hypot(W,D,hi-lo),cam=G.camera;
+    let dist=r/Math.sin(cam.fov*Math.PI/360)*1.02;dist*=Math.max(1,1.25/(cam.aspect||1));const dir=new T.Vector3(.55,-1.05,.72).normalize();
+    const tg=new T.Vector3(0,0,(lo+hi)/2);cam.position.copy(tg).addScaledVector(dir,dist);cam.near=dist/100;cam.far=dist*20;cam.updateProjectionMatrix();
+    if(G.controls){G.controls.target.copy(tg);G.controls.update()}else cam.lookAt(tg)}
+  render()}
+function paintSel(){if(!G||!G.inst)return;const R=M.R,C=isDark()?PAL.dark:PAL.light,col=new T.Color();
+  for(let k=0;k<R.H.length;k++){col.set(k===G.sel?C.sel:(R.H[k]<0?C.neg:C.pos));G.inst.setColorAt(k,col)}G.inst.instanceColor.needsUpdate=true;
+  const p=$('pick');if(G.sel<0){p.textContent=HINT;p.className='pick';return}
+  const k=G.sel,h=R.H[k];p.className='pick on';p.textContent=`Prisma P${k+1} (x${k%R.nx+1}, y${Math.floor(k/R.nx)+1}) · (x*, y*) = (${fmt(R.PX[k],4)}, ${fmt(R.PY[k],4)}) · altura f(x*, y*) = ${fmt(h,5)} · volumen f·ΔA = ${fmt(h*R.dx*R.dy,5)}`}
+function pick(e){if(!G.inst||!st.showP)return;const r=G.renderer.domElement.getBoundingClientRect(),m=new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new T.Raycaster();
+  rc.setFromCamera(m,G.camera);const hit=rc.intersectObject(G.inst)[0];G.sel=hit?hit.instanceId:-1;paintSel();render()}
+
+// ---------- convergence chart ----------
+function ticks(lo,hi,k){const raw=(hi-lo)/k,p=10**Math.floor(Math.log10(raw)),s=[1,2,5,10].map(m=>m*p).find(v=>v>=raw),o=[];for(let v=Math.ceil(lo/s)*s;v<=hi+s*1e-9;v+=s)o.push(+v.toPrecision(12));return o}
+function drawChart(){const sv=$('chart'),W=sv.clientWidth,H=sv.clientHeight;if(!W||!H||!M||!M.R)return;
+  if(!conv||conv.rule!==st.rule){const ys=[];for(let n=1;n<=40;n++)ys.push(riemann(M.f,M,n,n,st.rule).S);conv={rule:st.rule,ys}}
+  const ys=conv.ys,V=M.V,sm=W<520,l=sm?48:70,r=sm?26:40,t=14,b=38;let lo=Math.min(V,...ys),hi=Math.max(V,...ys);const pd=(hi-lo)*.08||Math.abs(V)*.05||1;lo-=pd;hi+=pd;
+  const sx=n=>l+(n-1)/39*(W-l-r),sy=v=>t+(hi-v)/(hi-lo)*(H-t-b);let o='';
+  for(const v of ticks(lo,hi,sm?3:5))o+=`<line x1="${l}" x2="${W-r}" y1="${sy(v)}" y2="${sy(v)}" style="stroke:var(--line)"/><text x="${l-8}" y="${sy(v)+4}" text-anchor="end" style="fill:var(--mute);font-size:12px">${fmt(v,5)}</text>`;
+  for(const n of(sm?[1,20,40]:[1,10,20,30,40]))o+=`<text x="${sx(n)}" y="${H-b+18}" text-anchor="middle" style="fill:var(--mute);font-size:12px">${n}</text>`;
+  o+=`<text x="${(l+W-r)/2}" y="${H-3}" text-anchor="middle" style="fill:var(--mute);font-size:12px">n, prismas por lado</text>`;
+  o+=`<line x1="${l}" x2="${W-r}" y1="${sy(V)}" y2="${sy(V)}" style="stroke:var(--ink);stroke-width:1.5;stroke-dasharray:6 5"/><text x="${W-r+6}" y="${sy(V)+4}" style="fill:var(--ink);font-size:13px;font-weight:700">V</text>`;
+  o+=`<polyline fill="none" style="stroke:var(--red);stroke-width:2" points="${ys.map((y,i)=>sx(i+1)+','+sy(y)).join(' ')}"/>`;
+  o+=ys.map((y,i)=>`<circle cx="${sx(i+1)}" cy="${sy(y)}" r="2.4" style="fill:var(--red)"/>`).join('');
+  if(st.nx===st.ny){const k=st.nx;o+=`<circle cx="${sx(k)}" cy="${sy(ys[k-1])}" r="7" style="fill:none;stroke:var(--ink);stroke-width:2"/>`}
+  sv.innerHTML=o;
+  const e=n=>Math.abs(ys[n-1]-V),nm=RULES.find(r=>r[0]===st.rule)[1].toLowerCase(),tiny=e(40)<1e-10*Math.max(1,Math.abs(V));
+  $('convtxt').textContent=tiny?`Con ${nm}, esta función da el volumen exacto para cualquier n (el error es solo de redondeo). Pasa con el punto medio cuando f es lineal en cada dirección.`
+   :`Con ${nm}: error ${fmt(e(10),3)} con n = 10, ${fmt(e(20),3)} con n = 20 y ${fmt(e(40),3)} con n = 40. Al duplicar n de 20 a 40 el error se divide entre ≈ ${fmt(e(20)/e(40),3)}.`}
+const roC=new ResizeObserver(()=>drawChart());roC.observe($('chart'));
+
+// ---------- print ----------
+let DL=null;
+function geom(){const{a,b,c,d}=M,s=st.size/Math.max(b-a,d-c),top=Math.max(M.fmax,-M.fmin,1e-9);return{s,zs:st.hmax/top,W:(b-a)*s,D:(d-c)*s}}
+function fRange(){const{R}=M;let lo=M.fmin,hi=M.fmax;for(const h of R.H){if(h<lo)lo=h;if(h>hi)hi=h}return[lo,hi]}
+function fitCount(){const{f,R}=M,{zs}=geom();let n=0;
+  for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const x0=M.a+i*R.dx,y0=M.c+j*R.dy;let mn=Infinity;for(let u=0;u<=6;u++)for(let w=0;w<=6;w++)mn=Math.min(mn,f(Math.min(x0+R.dx*u/6,M.b),Math.min(y0+R.dy*w/6,M.d)));
+    if(Math.max(R.H[j*R.nx+i]*zs,st.tmin)<=mn*zs+st.clr+1e-9)n++}return n}
+function showPrint(){const{R,V}=M,{s,zs,W,D}=geom(),[lo,hi]=fRange(),k=s*s*zs/1000,vS=V*k,vP=R.S*k,row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+  $('sum').innerHTML=row('Base de cada pieza',`${W.toFixed(1)} × ${D.toFixed(1)} mm`)+row('Altura máxima',`${(Math.max(hi,0)*zs).toFixed(1)} mm`)+row('Escala',`1 u = ${fmt(s,4)} mm en x, y · ${fmt(zs,4)} mm en z`)+row('Exageración vertical',`× ${fmt(zs/s,3)}`+(Math.abs(zs/s-1)<.005?' (proporción real)':''))
+   +row('Volumen del sólido (V)',`≈ ${fmt(vS,4)} cm³ · ${fmt(vS*1.24,4)} g`)+row('Volumen de los prismas (S)',`≈ ${fmt(vP,4)} cm³ · ${fmt(vP*1.24,4)} g`)+row('Diferencia S − V',`${fmt(vP-vS,3)} cm³ · ${fmt((vP-vS)*1.24,3)} g`)+row('Razón S / V',Math.abs(V)>1e-12?fmt(R.S/V,5):'—')+row('Para la práctica (mm³)',`V = ${(vS*1000).toFixed(1)} · S = ${(R.H.reduce((t,h)=>t+Math.max(h*zs,st.tmin),0)*R.dx*R.dy*s*s).toFixed(1)}`)+(st.surf!=='solida'&&lo>=0?row('Prismas que caben bajo la tapa',`${fitCount()} de ${R.nx*R.ny}`):'');
+  const go=$('go'),stt=$('st');if(lo<-1e-9*Math.max(1,Math.abs(hi))){go.disabled=true;stt.textContent='Para imprimir, f debe ser ≥ 0 en todo el dominio. Súmale una constante, por ejemplo «+ 2».';return}
+  go.disabled=false;if(st.surf!=='solida'&&st.sup&&st.clr<st.sgap){stt.textContent=`Para el soporte de la tapa, la holgura (${st.clr} mm) debe ser al menos igual a la separación del soporte (${st.sgap} mm); si no, el tapón puede pegarse en las zonas donde f vale casi cero.`}else if(st.surf!=='solida'){const k=fitCount(),n=R.nx*R.ny;stt.textContent=k>=n?'':st.rule==='min'?`${n-k} prisma(s) quedan más altos que la superficie porque el espesor mínimo (${st.tmin} mm) los engrosó donde f es casi cero. Baja el espesor mínimo o aumenta la holgura para que la tapa asiente.`:`Con esta regla ${n-k} prisma(s) sobresalen de la superficie y la tapa no bajará hasta la base. Con la suma inferior caben todos.`}else stt.textContent=''}
+async function doExport(){if(!M||!M.R)return;const go=$('go'),stt=$('st'),{f,a,b,c,d,R,V}=M,{s,zs,W,D}=geom(),tmin=st.tmin,sep=st.sep;
+  go.disabled=true;stt.textContent='Generando archivos…';await new Promise(r=>setTimeout(r,30));
+  try{const nl=Math.round(st.res),gx=W>=D?nl:Math.max(8,Math.round(nl*W/D)),gy=D>=W?nl:Math.max(8,Math.round(nl*D/W));
+    const wantS=st.surf!=='hueca',wantH=st.surf!=='solida';
+    const mS=wantS?surfSolid((i,j)=>Math.max(f(a+(b-a)*i/gx,c+(d-c)*j/gy)*zs,tmin),gx,gy,W,D):null;
+    const mH=wantH?hollowCap((u,v)=>Math.max(f(a+(b-a)*u,c+(d-c)*v),0)*zs,gx,gy,W,D,st.wall,st.clr):null;
+    const dxm=R.dx*s,dym=R.dy*s,hp=Array.from(R.H,h=>Math.max(h*zs,tmin)),clamped=Array.from(R.H).filter(h=>h*zs<tmin).length;
+    const mB=stepSolid(hp,R.nx,R.ny,dxm,dym),mP=Mesh();
+    for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const x0=i*(dxm+sep),y0=j*(dym+sep);box(mP,x0,y0,x0+dxm,y0+dym,hp[j*R.nx+i])}
+    const vS=mS?meshVol(mS.a)/1000:V*s*s*zs/1000,vH=mH?meshVol(mH.a)/1000:0,vB=meshVol(mB.a)/1000,pad=n=>String(n).padStart(2,'0'),files=[];
+    if(mH){files.push({name:'superficie_hueca.stl',data:stl(mH.a,'tapa hueca z=f(x,y)')});if(st.sup){const pl=capPlug((u,v)=>Math.max(f(a+(b-a)*u,c+(d-c)*v),0)*zs,gx,gy,W,D,st.clr,st.sgap);files.push({name:'superficie_hueca_con_soporte.stl',data:stl(mH.a.concat(pl.a),'tapa hueca con soporte')})}}if(mS)files.push({name:'superficie_solido.stl',data:stl(mS.a,'solido bajo z=f(x,y)')});files.push({name:'prismas_bloque.stl',data:stl(mB.a,'prismas unidos')},{name:'prismas_separados.stl',data:stl(mP.a,'prismas sueltos')});
+    if(st.ind)for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const m=Mesh();box(m,0,0,dxm,dym,hp[j*R.nx+i]);files.push({name:`prismas_individuales/P${String(j*R.nx+i+1).padStart(String(R.nx*R.ny).length,'0')}_x${i+1}_y${j+1}.stl`,data:stl(m.a,`prisma ${i+1},${j+1}`)})}
+    const rn=RULES.find(r=>r[0]===st.rule)[1],L=[];
+    L.push('PRISMAS BAJO UNA SUPERFICIE - paquete para impresion 3D','',`Funcion: z = f(x, y) = ${st.fx}`,`Dominio: x en [${st.da}, ${st.db}], y en [${st.dc}, ${st.dd}]`,
+      `Particion: ${R.nx} x ${R.ny} = ${R.nx*R.ny} prismas, dx = ${R.dx}, dy = ${R.dy}, dA = ${R.dx*R.dy}`,`Altura de cada prisma: ${rn}`,'',
+      `Suma de los prismas  S = ${R.S}`,`Volumen bajo la superficie  V = ${V}`+(M.pr?`  (exacto: ${M.pr.ex})`:'  (referencia numerica, Gauss-Legendre)'),`Error S - V = ${R.S-V}  (${Math.abs(V)>1e-12?(100*(R.S-V)/V).toFixed(4)+' %':'-'})`,`Razon S / V = ${Math.abs(V)>1e-12?R.S/V:'-'}`,'',
+      'ESCALA',`1 unidad en x e y = ${s} mm; 1 unidad en z = ${zs} mm (exageracion vertical x${(zs/s).toFixed(4)})`,`Base de cada pieza: ${W.toFixed(2)} x ${D.toFixed(2)} mm`,
+      `Espesor minimo: ${tmin} mm`+(clamped?` (${clamped} prisma(s) se engrosaron hasta ese minimo)`:''),'',
+      'ARCHIVOS (unidades en mm)',
+      mH?`superficie_hueca.stl   - la superficie como tapa abierta por abajo: espesor ${st.wall} mm, holgura ${st.clr} mm. Por dentro mide ${(W+2*st.clr).toFixed(2)} x ${(D+2*st.clr).toFixed(2)} mm y su techo es la superficie z = f(x, y) elevada ${st.clr} mm. Material: ${vH.toFixed(3)} cm3 (${(vH*1.24).toFixed(2)} g de PLA). Prismas que caben debajo: ${fitCount()} de ${R.nx*R.ny}. Imprimela en su posicion; en filamento translucido se ve como encajan los prismas.`:'',
+      mH&&st.sup?`superficie_hueca_con_soporte.stl - la misma tapa con un tapon de soporte dentro (dos piezas en un archivo, ya alineadas). El tapon queda ${st.sgap} mm por debajo y a los lados del interior de la tapa: imprimelo SIN activar soportes en el slicer, con relleno bajo (10-15 %) y una altura de capa menor o igual a ${st.sgap} mm. Al terminar, levanta la tapa: el tapon se queda en la cama.`:'',
+      mS?`superficie_solido.stl  - solido entre z = 0 y la superficie (${gx} x ${gy} divisiones). Volumen de la malla: ${vS.toFixed(3)} cm3 -> PLA 100 %: ${(vS*1.24).toFixed(2)} g`:'',
+      `prismas_bloque.stl     - todos los prismas unidos en una pieza escalonada. Volumen: ${vB.toFixed(3)} cm3 -> PLA 100 %: ${(vB*1.24).toFixed(2)} g`,
+      `prismas_separados.stl  - cada prisma como pieza suelta, separados ${sep} mm, para una sola impresion.`,
+      st.ind?'prismas_individuales/  - un STL por prisma: P07_x3_y2.stl = prisma 7, columna 3 en x, fila 2 en y. Se numeran fila por fila desde la esquina (a, c): P1 = x1 y1, P2 = x2 y1, ...':'',
+      '',`PARA LA PRACTICA (practica.html): V = ${(V*s*s*zs).toFixed(1)} mm3; suma teorica de los prismas impresos S = ${(vB*1000).toFixed(1)} mm3; base de cada prisma ${dxm.toFixed(2)} x ${dym.toFixed(2)} mm.`,'','AYUDA COMPLETA: abre ayuda.html junto a la herramienta (boton Ayuda).','','COMO COMPROBARLO','- Tapa hueca: colocala sobre prismas_bloque.stl o sobre los prismas individuales acomodados en su cuadricula. Con la suma inferior todos caben y se ven los huecos; si un prisma sobresale, la tapa no baja hasta la base.','- Voltea la tapa, llenala de arroz o agua y vacia el contenido sobre los prismas: ese contenido es V.',`- Solido: imprimelo junto con prismas_bloque.stl, con el mismo filamento y 100 % de relleno, y pesalos. La razon de masas debe acercarse a ${(vB/vS).toFixed(4)}.`,'(Densidad de PLA supuesta: 1.24 g/cm3.)','',
+      'TABLA DE PRISMAS','prisma; columna x; fila y; x*; y*; f(x*,y*); altura (mm); volumen f*dA; volumen (mm3)');
+    for(let j=0;j<R.ny;j++)for(let i=0;i<R.nx;i++){const k=j*R.nx+i;L.push(['P'+(k+1),i+1,j+1,R.PX[k].toFixed(6),R.PY[k].toFixed(6),R.H[k].toFixed(6),hp[k].toFixed(3),(R.H[k]*R.dx*R.dy).toFixed(6),(hp[k]*dxm*dym).toFixed(2)].join('; '))}
+    files.push({name:'LEEME.txt',data:new TextEncoder().encode(L.join('\r\n'))});
+    const blob=new Blob(zipParts(files),{type:'application/zip'}),mb=(blob.size/1048576).toFixed(1);
+    if(!DL&&window.claude&&window.claude.use){try{DL=await window.claude.use('downloads')}catch(e){}}
+    const fname=`prismas_${R.nx}x${R.ny}_${st.rule}.zip`;
+    if(DL){stt.textContent=`Paquete listo (${mb} MB, ${files.length} archivos). Confirma la descarga…`;await DL.save({filename:fname,data:blob})}
+    else{const u=URL.createObjectURL(blob),el=document.createElement('a');el.href=u;el.download=fname;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+    stt.textContent=`Descargado: ${files.length} archivos, ${mb} MB.`}
+  catch(e){const m={declined:'Descarga cancelada.',rate_limited:'Ya hay una descarga pendiente; inténtalo de nuevo en unos segundos.',host_unavailable:'Esta app no puede guardar archivos; abre la página en un navegador.',too_large:'El paquete es demasiado grande: baja la resolución o desactiva «Un STL por prisma».'};
+    stt.textContent=m[e&&e.code]||('No se pudo generar la descarga'+(e&&e.message?': '+e.message:'.'))}
+  finally{go.disabled=false}}
+
+// ---------- events ----------
+let tmr=0;const later=fn=>{clearTimeout(tmr);tmr=setTimeout(fn,220)};
+$('pre').addEventListener('change',()=>{const p=PRESETS.find(p=>p.id===$('pre').value);if(!p){st.pre='custom';return}Object.assign(st,{pre:p.id,fx:p.fx,da:p.da,db:p.db,dc:p.dc,dd:p.dd});fillUI();update(true,true)});
+$('fx').addEventListener('input',()=>{st.fx=$('fx').value;later(()=>update(true))});
+for(const k of['da','db','dc','dd'])$(k).addEventListener('input',()=>{st[k]=$(k).value;later(()=>update(true))});
+for(const k of['nx','ny'])$(k).addEventListener('input',()=>{const v=+$(k).value;st[k]=v;if(st.lk){st.nx=st.ny=v;$('nx').value=$('ny').value=v}$('nxo').textContent=st.nx;$('nyo').textContent=st.ny;if(G)G.sel=-1;update(false)});
+$('lk').addEventListener('change',()=>{st.lk=$('lk').checked;if(st.lk){st.ny=st.nx;fillUI();update(false)}else save()});
+$('rule').addEventListener('change',e=>{st.rule=e.target.value;$('rulehelp').textContent=RULES.find(r=>r[0]===st.rule)[2];update(false)});
+const tog=(id,k)=>$(id).addEventListener('click',()=>{st[k]=!st[k];$(id).setAttribute('aria-pressed',st[k]);draw3D();save()});tog('tS','showS');tog('tP','showP');tog('tG','gap');tog('tN','nums');
+$('tR').addEventListener('click',()=>draw3D(true));
+for(const[id,k,lo,hi]of[['pSize','size',20,250],['pH','hmax',5,200],['pTmin','tmin',.2,5],['pSep','sep',.5,20],['pRes','res',30,220],['pWall','wall',.8,5],['pClr','clr',0,3],['pSg','sgap',.1,1]])
+  $(id).addEventListener('change',()=>{let v=parseFloat($(id).value);if(!isFinite(v))v=DEF[k];v=Math.min(hi,Math.max(lo,v));$(id).value=v;st[k]=v;if(M&&M.R){if(k==='size'||k==='hmax')draw3D();showPrint()}save()});
+$('pInd').addEventListener('change',()=>{st.ind=$('pInd').checked;save()});$('pSup').addEventListener('change',()=>{st.sup=$('pSup').checked;if(M&&M.R)showPrint();save()});$('pSurf').addEventListener('change',()=>{st.surf=$('pSurf').value;if(M&&M.R)showPrint();save()});
+$('go').addEventListener('click',doExport);
+new MutationObserver(()=>draw3D()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw3D());
+fillUI();init3D();update(true,true);
+(async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads')}catch(e){}})();
+}
+</script>
+</body></html>
